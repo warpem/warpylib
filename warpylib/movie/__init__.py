@@ -1,17 +1,26 @@
 """
 Movie - Micrograph/movie metadata and path handling
 
-Partial port of WarpLib's Movie class, focusing on path management
-and basic metadata operations.
+Port of WarpLib's Movie class: paths, lossless metadata I/O, the frame-series
+motion model, reference frame readers and particle extraction.
 """
 
 from .core import Movie
 from . import io
 from . import paths
+from . import geometry
+from . import frames
+from . import extraction
+from .settings import FrameSeriesSettings
 
 # Bind I/O methods to Movie
 Movie.load_meta = io.load_meta
 Movie.save_meta = io.save_meta
+
+# Bind motion model methods to Movie
+Movie.get_positions = geometry.get_positions
+Movie.get_shifts = geometry.get_shifts
+Movie.get_positions_in_all_frames = geometry.get_positions_in_all_frames
 
 # Bind directory path properties to Movie
 Movie.power_spectrum_dir = paths.power_spectrum_dir
@@ -64,4 +73,4 @@ Movie.to_thumbnails_path = paths.to_thumbnails_path
 Movie.to_motion_tracks_path = paths.to_motion_tracks_path
 Movie.to_xml_path = paths.to_xml_path
 
-__all__ = ["Movie"]
+__all__ = ["Movie", "FrameSeriesSettings", "geometry", "frames", "extraction"]

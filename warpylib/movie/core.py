@@ -16,8 +16,10 @@ class Movie:
     """
     Movie/micrograph metadata and path handling.
 
-    This class contains the essential path properties and metadata
-    from WarpLib's Movie class, focused on path management and basic metadata.
+    This class contains the path properties, metadata and motion model of
+    WarpLib's Movie class. ``image_dimensions_physical`` (Angstrom) and
+    ``n_frames`` describe the frames in use and must be set before motion is
+    evaluated; see :func:`warpylib.movie.geometry.get_positions`.
     """
 
     def __init__(
@@ -87,6 +89,10 @@ class Movie:
         # Spatial weighting-related grids
         self.grid_location_bfacs: CubicGrid = CubicGrid((1, 1, 1))
         self.grid_location_weights: CubicGrid = CubicGrid((1, 1, 1))
+
+        # Beam's namespaced extension, and the loaded document that saving updates
+        self.beam_refinement: Optional[dict] = None
+        self._xml_document: Optional[bytes] = None
 
         # Load metadata if path is provided (mimics Movie.cs constructor behavior)
         if path is not None:

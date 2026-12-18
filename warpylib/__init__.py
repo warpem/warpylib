@@ -21,6 +21,7 @@ from .euler import (
     rotate_z,
 )
 from .interpolating_bspline import InterpolatingBSpline1d, InterpolatingBSpline2d
+from .movie import FrameSeriesSettings, Movie
 
 # tilt_series depends on torch_projectors, whose compiled extension is tied to a
 # specific torch ABI. Import it lazily so that torch-only functionality (e.g.
@@ -40,6 +41,8 @@ __all__ = [
     "matrix_to_euler",
     "euler_xyz_extrinsic_to_matrix",
     "matrix_to_euler_xyz_extrinsic",
+    "Movie",
+    "FrameSeriesSettings",
     "InterpolatingBSpline1d",
     "InterpolatingBSpline2d",
     "rotate_x",

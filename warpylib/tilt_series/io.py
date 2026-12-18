@@ -7,72 +7,39 @@ from XML and STAR files.
 
 from typing import Union
 from pathlib import Path
-import json
 import torch
 from lxml import etree
 import pandas as pd
 import starfile
 from ..cubic_grid import CubicGrid
 from ..ctf import CTF
-
-
-_BEAM_REFINEMENT = "{urn:beam:refinement:1}Refinement"
-_BEAM_CALIBRATION = "{urn:beam:refinement:1}Calibration"
+from ..metadata_extensions import (
+    BEAM_REFINEMENT,
+    namespaced_children,
+    read_beam_refinement,
+    write_beam_refinement,
+)
 
 
 def _load_metadata_extensions(ts: "TiltSeries", root: etree._Element) -> None:
     """Preserve namespaced subtrees and expose Beam calibration independently."""
     ts.metadata_extensions = [
         etree.tostring(child, encoding="unicode", with_tail=False)
-        for child in root
-        if isinstance(child.tag, str) and etree.QName(child).namespace is not None
+        for child in namespaced_children(root)
     ]
-    ts.beam_refinement = None
-    beam_nodes = root.findall(_BEAM_REFINEMENT)
-    if len(beam_nodes) > 1:
-        raise ValueError("multiple Beam Refinement extensions in one tilt metadata file")
-    if not beam_nodes:
-        return
-    node = beam_nodes[0]
-    calibration_nodes = node.findall(_BEAM_CALIBRATION)
-    if len(calibration_nodes) > 1:
-        raise ValueError("multiple Beam Calibration elements in one refinement extension")
-    calibration = None
-    if calibration_nodes and calibration_nodes[0].text:
-        calibration = json.loads(calibration_nodes[0].text)
-        if not isinstance(calibration, dict):
-            raise ValueError("Beam Calibration JSON must be an object")
-        # Reject NaN/Infinity, which json.loads otherwise accepts as extensions.
-        json.dumps(calibration, allow_nan=False)
-    ts.beam_refinement = {"attributes": dict(node.attrib), "calibration": calibration}
+    ts.beam_refinement = read_beam_refinement(root, "tilt")
 
 
 def _save_metadata_extensions(ts: "TiltSeries", root: etree._Element) -> None:
     """Retain unknown extension content while honoring edits to parsed Beam fields."""
     extensions = [etree.fromstring(xml.encode("utf-8")) for xml in ts.metadata_extensions]
-    beam_nodes = [node for node in extensions if node.tag == _BEAM_REFINEMENT]
+    beam_nodes = [node for node in extensions if node.tag == BEAM_REFINEMENT]
     if len(beam_nodes) > 1:
         raise ValueError("multiple Beam Refinement extensions in one tilt metadata file")
     if ts.beam_refinement is not None:
-        if beam_nodes:
-            node = beam_nodes[0]
-        else:
-            node = etree.Element(_BEAM_REFINEMENT, nsmap={"beam": "urn:beam:refinement:1"})
+        node = write_beam_refinement(beam_nodes[0] if beam_nodes else None, ts.beam_refinement)
+        if not beam_nodes:
             extensions.append(node)
-        node.attrib.clear()
-        node.attrib.update({str(k): str(v) for k, v in ts.beam_refinement["attributes"].items()})
-        calibration_nodes = node.findall(_BEAM_CALIBRATION)
-        if len(calibration_nodes) > 1:
-            raise ValueError("multiple Beam Calibration elements in one refinement extension")
-        calibration = ts.beam_refinement.get("calibration")
-        if calibration is not None:
-            if not isinstance(calibration, dict):
-                raise ValueError("Beam Calibration JSON must be an object")
-            calibration_node = (calibration_nodes[0] if calibration_nodes
-                                else etree.SubElement(node, _BEAM_CALIBRATION))
-            calibration_node.text = json.dumps(calibration, sort_keys=True, allow_nan=False)
-        elif calibration_nodes:
-            node.remove(calibration_nodes[0])
     root.extend(extensions)
 
 
